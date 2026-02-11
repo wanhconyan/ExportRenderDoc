@@ -1,0 +1,9 @@
+{
+    "extension_api": 1,
+    "name": "NSLG Complete Resource Exporter",
+"version": "2.2.0",
+    "minimum_renderdoc": "1.2",
+    "description": "Export all resources (textures, shaders, meshes, buffers) from RenderDoc capture with world-space conversion",
+    "author": "NSLG",
+    "url": ""
+}
