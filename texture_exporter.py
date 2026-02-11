@@ -23,6 +23,24 @@ TERRAIN_KEYWORDS = [
     'cliff', 'sand', 'dirt', 'mud', 'snow', 'water', 'foam', 'shore'
 ]
 
+# sRGB 颜色纹理关键词 — 这些纹理的原始美术资产通常是 sRGB 编码的
+# 在 Unity URP 线性管线 + Vulkan 下，UNORM 格式存储的颜色纹理需要 typeCast
+SRGB_TEXTURE_KEYWORDS = [
+    'diffuse', 'albedo', 'basecolor', 'base_color', 'basemap',
+    'emission', 'emissive', 'maintex', '_maintex',
+]
+
+# 线性数据纹理关键词 — 这些纹理绝不能应用 sRGB 编码
+LINEAR_TEXTURE_KEYWORDS = [
+    'normal', 'normalmap', 'bump',
+    'metallic', 'metalness', 'metal',
+    'roughness', 'smoothness',
+    'ao', 'occlusion', 'ambient',
+    'height', 'heightmap', 'displacement',
+    'mask', 'alpha', 'opacity',
+    'specular',
+]
+
 def get_filename_without_extension(path):
     base_name = os.path.basename(path)
     file_name, _ = os.path.splitext(base_name)
@@ -96,6 +114,18 @@ def save_texture(ctx, controller, resource_id, folder_path, tex_name="", export_
     texsave.slice.depth = 0
     texsave.alpha = rd.AlphaMapping.Preserve
     
+    # sRGB typeCast 检测：仅对 UNORM 格式且命中颜色纹理关键词的纹理生效
+    applied_srgb_cast = False
+    if texture.format.compType == rd.CompType.UNorm:
+        name_lower = filename.lower()
+        is_linear_data = any(kw in name_lower for kw in LINEAR_TEXTURE_KEYWORDS)
+        is_srgb_color = any(kw in name_lower for kw in SRGB_TEXTURE_KEYWORDS)
+        if is_srgb_color and not is_linear_data:
+            texsave.typeCast = rd.CompType.UNormSRGB
+            applied_srgb_cast = True
+            print(f"[texture_exporter] sRGB typeCast applied: {filename} "
+                  f"(format={texture.format.compType}, size={texture.width}x{texture.height})")
+    
     saved_files = []
     
     # 浮点纹理导出 EXR
@@ -151,7 +181,12 @@ def export_all_textures(ctx, controller, output_dir):
         if success:
             exported_count += 1
             exported_ids.add(res.resourceId)
-            print(f"Exported: {tex_name}")
+            try:
+                tex_desc = ctx.GetTexture(res.resourceId)
+                fmt_info = f"compType={tex_desc.format.compType}, sRGB={tex_desc.format.SRGBCorrected()}"
+            except:
+                fmt_info = "unknown"
+            print(f"Exported: {tex_name} ({fmt_info})")
     
     return exported_count
 
@@ -179,7 +214,12 @@ def export_terrain_textures(ctx, controller, output_dir):
         if success:
             exported_count += 1
             exported_ids.add(res.resourceId)
-            print(f"Exported terrain texture: {tex_name}")
+            try:
+                tex_desc = ctx.GetTexture(res.resourceId)
+                fmt_info = f"compType={tex_desc.format.compType}, sRGB={tex_desc.format.SRGBCorrected()}"
+            except:
+                fmt_info = "unknown"
+            print(f"Exported terrain texture: {tex_name} ({fmt_info})")
     
     return exported_count
 
